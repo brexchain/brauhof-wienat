@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Brauhof Wien | Das digitale Krügel</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Satoshi:wght@900&family=Playfair+Display:ital,wght@0,900;1,700&family=Inter:wght@400;700;900&display=swap');
+
+        :root {
+            --gold: #f4be1d;
+            --foam: #ffffff;
+            --dark: #0c0c0c;
+            --accent-red: #ff4d4d;
+            --old-gray: #444;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+        html { scroll-behavior: smooth; }
+        body { background: var(--dark); color: white; font-family: 'Inter', sans-serif; height: 900vh; overflow-x: hidden; }
+
+        /* --- UI: MUTE & DOCK --- */
+        #mute-btn { position: fixed; top: 20px; right: 20px; z-index: 10000; background: rgba(0,0,0,0.6); border: 1px solid var(--gold); color: var(--gold); border-radius: 50%; width: 45px; height: 45px; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px); }
+
+        #nav-dock {
+            position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
+            width: 92%; max-width: 450px; background: rgba(20, 20, 20, 0.85);
+            backdrop-filter: blur(20px); border: 1px solid rgba(244, 190, 29, 0.3);
+            border-radius: 30px; z-index: 9999; display: flex; 
+            justify-content: space-around; align-items: center; padding: 10px 5px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.9);
+        }
+        .dock-item { color: #888; text-decoration: none; font-size: 0.6rem; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 900; text-transform: uppercase; transition: 0.3s; }
+        .dock-item:hover { color: var(--gold); }
+        .dock-icon { font-size: 1.1rem; }
+        .social-dock { display: flex; gap: 8px; border-left: 1px solid #333; padding-left: 10px; }
+        .social-circle { width: 32px; height: 32px; background: #222; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--gold); text-decoration: none; font-size: 0.7rem; border: 1px solid rgba(244, 190, 29, 0.2); transition: 0.3s; font-weight: 900; }
+        .social-circle:hover { background: var(--gold); color: #000; transform: translateY(-3px); }
+
+        /* --- THE STICKY GLASS --- */
+        .glass-container { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 210px; height: 360px; z-index: 5; pointer-events: none; transition: filter 0.6s, transform 0.6s; }
+        .glass-outline { position: absolute; inset: 0; border: 6px solid rgba(255,255,255,0.15); border-top: none; border-radius: 0 0 50px 50px; background: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, transparent 50%, rgba(255,255,255,0.05) 100%); }
+        .handle { position: absolute; right: -58px; top: 70px; width: 62px; height: 160px; border: 12px solid rgba(255,255,255,0.1); border-left: none; border-radius: 0 50px 50px 0; }
+        .beer-fill { position: absolute; bottom: 0; width: 100%; height: 0%; background: linear-gradient(to top, #d48e00, var(--gold)); border-radius: 0 0 45px 45px; box-shadow: inset 0 0 30px rgba(0,0,0,0.3); overflow: hidden; transition: height 0.2s ease-out; }
+        .beer-fill::after { content: ''; position: absolute; inset: 0; background-image: url('https://www.transparenttextures.com/patterns/glass.png'); opacity: 0.3; }
+        .foam-head { position: absolute; top: -25px; left: 0; width: 100%; height: 50px; background: var(--foam); border-radius: 50% 50% 0 0; box-shadow: 0 -10px 20px rgba(255,255,255,0.4); display: none; }
+
+        /* --- SECTIONS --- */
+        section { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; position: relative; z-index: 10; }
+        .roast-badge { background: var(--accent-red); color: white; padding: 5px 15px; font-weight: 900; font-size: 0.7rem; margin-bottom: 20px; transform: rotate(-3deg); display: none; }
+        .active .roast-badge { display: inline-block; }
+        .overpaint-text { font-family: 'Satoshi'; font-size: 2.2rem; color: var(--old-gray); transition: 0.5s; }
+        .active .overpaint-text { color: var(--gold); }
+
+        /* --- ASSETS --- */
+        .hotel-viewport { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; width: 100vw; padding: 20px 0; scrollbar-width: none; }
+        .room-card { flex: 0 0 80vw; margin: 0 10vw; scroll-snap-align: center; background: #1a1a1a; border-radius: 20px; overflow: hidden; border: 1px solid #333; text-align: left; }
+        .room-img { height: 180px; background-size: cover; background-position: center; }
+        
+        .faq-item { width: 100%; max-width: 500px; background: #111; border: 1px solid #222; margin-bottom: 10px; padding: 20px; cursor: pointer; text-align: left; }
+        .faq-a { display: none; padding-top: 15px; color: #888; border-top: 1px solid #222; margin-top: 10px; font-style: italic; }
+        .faq-item.open .faq-a { display: block; }
+
+        .blur-bg .glass-container { filter: blur(15px) brightness(0.2); transform: translate(-50%, -50%) scale(0.85); }
+        
+        /* OPT-IN */
+        #sound-opt-in { position: fixed; bottom: -120px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 350px; background: #fff; color: #000; padding: 20px; border-radius: 25px; z-index: 10001; display: flex; align-items: center; justify-content: space-between; border: 4px double var(--gold); transition: 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #sound-opt-in.visible { bottom: 100px; }
+    </style>
+</head>
+<body>
+
+    <button id="mute-btn" onclick="toggleMute()">🔊</button>
+
+    <div class="glass-container" id="glass">
+        <div class="handle"></div>
+        <div class="glass-outline"></div>
+        <div class="beer-fill" id="beer">
+            <div class="foam-head" id="foam"></div>
+        </div>
+    </div>
+
+    <div id="sound-opt-in">
+        <p style="font-size:0.8rem; font-weight:700;">Sound an für das<br>Brauhof-Feeling?</p>
+        <div style="display:flex; gap:10px;">
+            <button onclick="confirmSound(true)" style="background:var(--gold); border:none; padding:10px 15px; border-radius:50px; font-weight:900;">JA</button>
+            <button onclick="confirmSound(false)" style="background:none; border:none; font-size:0.7rem; text-decoration:underline;">Nein</button>
+        </div>
+    </div>
+
+    <nav id="nav-dock">
+        <a href="#karte" class="dock-item"><span class="dock-icon">🍴</span><span>Karte</span></a>
+        <a href="#zimmer" class="dock-item"><span class="dock-icon">🛌</span><span>Zimmer</span></a>
+        <a href="#story" class="dock-item"><span class="dock-icon">📜</span><span>Story</span></a>
+        <a href="#faq-section" class="dock-item"><span class="dock-icon">❓</span><span>FAQ</span></a>
+        <div class="social-dock">
+            <a href="#" class="social-circle">IG</a>
+            <a href="#" class="social-circle" style="color:var(--accent-red); border-color:var(--accent-red);">OLD</a>
+        </div>
+    </nav>
+
+    <div class="scroll-layer">
+        <section id="intro">
+            <h1 style="font-family:'Satoshi'; font-size: 3.5rem; line-height: 0.8;">BRAUHOF<br><span style="color:var(--gold)">WIEN</span></h1>
+            <p style="margin-top:20px; font-weight:900; opacity:0.3;">SCROLL ZUM ZAPFEN</p>
+        </section>
+
+        <section id="karte" class="trigger">
+            <div class="roast-badge">ROAST: ZEITREISE NACH 2005</div>
+            <div class="overpaint-text">"Unsere Karte als statisches PDF..."</div>
+            <p style="margin-top:20px; font-style:italic; font-family:'Playfair Display';">Klassisch Wienerisch. Ohne Fax.</p>
+        </section>
+
+        <section id="zimmer" class="trigger">
+            <h2 style="font-family:'Satoshi'; margin-bottom: 20px;">QUARTIER</h2>
+            <div class="hotel-viewport">
+                <div class="room-card">
+                    <div class="room-img" style="background-image:url('https://images.unsplash.com/photo-1590490360182-c33d57733427?q=80&w=400')"></div>
+                    <div style="padding:15px;"><h3>Hopfen-Suite</h3><p>Ab € 125,-</p></div>
+                </div>
+                <div class="room-card">
+                    <div class="room-img" style="background-image:url('https://images.unsplash.com/photo-1566665797739-1674de7a421a?q=80&w=400')"></div>
+                    <div style="padding:15px;"><h3>Malz-Zimmer</h3><p>Ab € 98,-</p></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="story" class="trigger">
+            <h2 style="font-family:'Satoshi'; color:var(--gold);">1845</h2>
+            <p style="max-width:300px; margin-top:10px;">Der Brauhof steht. Damals wie heute: Ehrlich, direkt, Fünfhaus.</p>
+        </section>
+
+        <section id="faq-section" class="trigger">
+            <h2 style="font-family:'Satoshi'; margin-bottom: 30px;">VERHÖR</h2>
+            <div class="faq-item" onclick="this.classList.toggle('open')">
+                <div class="faq-q">"Habt ihr veganes Bier?"</div>
+                <div class="faq-a">"Bier besteht aus Wasser, Hopfen und Malz. Trink einfach und frag ned so vü."</div>
+            </div>
+            <div class="faq-item" onclick="this.classList.toggle('open')">
+                <div class="faq-q">"Kartenzahlung?"</div>
+                <div class="faq-a">"Wir nehmen alles außer Tauschgeschäfte gegen Ziegen."</div>
+            </div>
+        </section>
+
+        <section>
+            <h1 id="finalText" style="font-family:'Satoshi'; font-size: 3rem;">PROST!</h1>
+            <button onclick="location.reload()" style="background:var(--gold); border:none; padding:15px 30px; border-radius:50px; font-weight:900; margin-top:20px;">NOCHMAL ZAPFEN</button>
+        </section>
+    </div>
+
+    <script>
+        let isMuted = true;
+        let hasDecided = false;
+        let lastPercent = 0;
+        const popSnd = new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3');
+        const finishSnd = new Audio('https://assets.mixkit.co/active_storage/sfx/2045/2045-preview.mp3');
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').innerText = isMuted ? '🔇' : '🔊';
+        }
+
+        function confirmSound(choice) {
+            isMuted = !choice;
+            hasDecided = true;
+            document.getElementById('sound-opt-in').classList.remove('visible');
+            document.getElementById('mute-btn').innerText = isMuted ? '🔇' : '🔊';
+            if(!isMuted) popSnd.play();
+        }
+
+        window.onscroll = function() {
+            let h = document.documentElement;
+            let percent = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+            
+            // Sync Beer
+            document.getElementById('beer').style.height = percent + '%';
+            document.getElementById('foam').style.display = percent > 15 ? 'block' : 'none';
+
+            // Sound Opt-In Trigger
+            if(!hasDecided && percent > 3) document.getElementById('sound-opt-in').classList.add('visible');
+
+            // Tactile Sound
+            if (!isMuted && Math.floor(percent / 20) > Math.floor(lastPercent / 20)) {
+                popSnd.volume = 0.2;
+                popSnd.play();
+                if(navigator.vibrate) navigator.vibrate(10);
+            }
+
+            // Roast & Blur Triggers
+            const triggers = document.querySelectorAll('.trigger');
+            let anyActive = false;
+            triggers.forEach(t => {
+                let r = t.getBoundingClientRect();
+                if(r.top < window.innerHeight*0.6 && r.bottom > window.innerHeight*0.4) {
+                    t.classList.add('active');
+                    if(t.id === 'zimmer' || t.id === 'faq-section') anyActive = true;
+                } else {
+                    t.classList.remove('active');
+                }
+            });
+            
+            if(anyActive) document.body.classList.add('blur-bg');
+            else document.body.classList.remove('blur-bg');
+
+            // Finish
+            if(!isMuted && percent > 98 && lastPercent <= 98) {
+                finishSnd.play();
+                if(navigator.vibrate) navigator.vibrate([100, 50, 100]);
+            }
+
+            lastPercent = percent;
+        };
+    </script>
+</body>
+</html>
